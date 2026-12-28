@@ -179,6 +179,25 @@ class TestRankRoutes(unittest.TestCase):
         _, rec, reason = rank_routes(routes)
         self.assertIn("no-travel", reason)
 
+    def test_reason_mentions_duration_on_risk_tie(self):
+        routes = [
+            self._route("slow", 0.0, 0.0, 0.0, 0.0, 900),
+            self._route("fast", 0.0, 0.0, 0.0, 0.0, 600),
+        ]
+        _, rec, reason = rank_routes(routes)
+        self.assertEqual(rec["id"], "fast")
+        self.assertIn("equal", reason)
+        self.assertIn("fastest", reason)
+
+    def test_reason_not_tie_when_risk_differs(self):
+        routes = [
+            self._route("a", 0.0, 0.0, 0.0, 0.0, 600),
+            self._route("b", 1.0, 0.0, 0.0, 0.5, 500),
+        ]
+        _, rec, reason = rank_routes(routes)
+        self.assertEqual(rec["id"], "a")
+        self.assertIn("lowest severe-weather exposure", reason)
+
 
 class TestValidation(unittest.TestCase):
     def test_valid_request(self):

@@ -64,12 +64,33 @@ def recommendation_reason(routes, recommended):
     s = recommended["summary"]
     n = len(routes)
     label = recommended["id"].rsplit("-", 1)[-1]
-    reason = (
-        f"Route {label} is recommended: it has the lowest "
-        f"severe-weather exposure of the {n} option(s) "
+    stats = (
         f"({s['severe_miles']} mi severe, {s['high_miles']} mi high, "
-        f"{s['no_travel_miles']} mi no-travel, avg risk {s['average_risk']})."
+        f"{s['no_travel_miles']} mi no-travel, avg risk {s['average_risk']})"
     )
+
+    def risk_key(route):
+        r = route["summary"]
+        return (
+            r["no_travel_miles"],
+            r["severe_miles"],
+            r["high_miles"],
+            r["average_risk"],
+        )
+
+    tied = sum(1 for r in routes if risk_key(r) == risk_key(recommended))
+    if tied > 1:
+        hours = recommended["duration_minutes"] / 60
+        reason = (
+            f"Route {label} is recommended: weather risk is equal across "
+            f"the {n} option(s) {stats}; it is the fastest at "
+            f"{hours:.1f} h."
+        )
+    else:
+        reason = (
+            f"Route {label} is recommended: it has the lowest "
+            f"severe-weather exposure of the {n} option(s) {stats}."
+        )
     if s["no_travel_miles"] > 0:
         reason += (
             " Note: it still crosses no-travel conditions — "
