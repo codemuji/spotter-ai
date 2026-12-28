@@ -15,6 +15,12 @@ from core.net import cache_key_for, get_json
 logger = logging.getLogger(__name__)
 
 OPEN_METEO = "https://api.open-meteo.com/v1/forecast"
+# Fallback route: Vercel serverless proxy to the same API. Render's
+# shared egress IP gets tarpitted by Open-Meteo's free tier; Vercel
+# function IPs are clean. Same response shape, different egress.
+OPEN_METEO_PROXY = (
+    "https://spotter-ai-nine-beryl.vercel.app/api/openmeteo"
+)
 FORECAST_TTL = 60 * 60
 MAX_FORECAST_DAYS = 16
 # One request covers a full heatmap grid — minimizes calls against the
@@ -97,24 +103,28 @@ def fetch_forecasts(points, earliest, latest):
         chunk = missing[start : start + CHUNK_SIZE]
         lats = ",".join(f"{lat:.6f}" for lat, _ in chunk)
         lons = ",".join(f"{lon:.6f}" for _, lon in chunk)
-        try:
-            data = get_json(
-                OPEN_METEO,
-                params={
-                    "latitude": lats,
-                    "longitude": lons,
-                    "hourly": "wind_speed_10m,rain,snowfall",
-                    "wind_speed_unit": "mph",
-                    "precipitation_unit": "inch",
-                    "snowfall_unit": "inch",
-                    "timezone": "GMT",
-                    "forecast_days": forecast_days,
-                },
-                cache_ttl=FORECAST_TTL,
-            )
-        except Exception as exc:
+        params = {
+            "latitude": lats,
+            "longitude": lons,
+            "hourly": "wind_speed_10m,rain,snowfall",
+            "wind_speed_unit": "mph",
+            "precipitation_unit": "inch",
+            "snowfall_unit": "inch",
+            "timezone": "GMT",
+            "forecast_days": forecast_days,
+        }
+        data = None
+        last_exc = None
+        for base in (OPEN_METEO, OPEN_METEO_PROXY):
+            try:
+                data = get_json(base, params=params)
+                break
+            except Exception as exc:
+                last_exc = exc
+                logger.info("forecast fetch via %s failed: %r", base, exc)
+        if data is None:
             # Never leak upstream URLs/params into the client response.
-            logger.warning("open-meteo fetch failed: %r", exc)
+            logger.warning("all forecast sources failed: %r", last_exc)
             raise PlanError(
                 "weather",
                 "weather service is busy or unavailable — "
