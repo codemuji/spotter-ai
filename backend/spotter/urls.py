@@ -17,10 +17,11 @@ Including another URLconf
 from django.contrib import admin
 from django.urls import path
 
-from core.views import HeatmapView, PlanView
+from core.views import HeatmapView, PlanView, health
 
 urlpatterns = [
     path('admin/', admin.site.urls),
+    path('api/health', health),
     path('api/plan', PlanView.as_view()),
     path('api/heatmap', HeatmapView.as_view()),
 ]

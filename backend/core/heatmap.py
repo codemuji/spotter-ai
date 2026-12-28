@@ -12,6 +12,7 @@ from datetime import datetime, timedelta, timezone
 from django.core.cache import cache
 
 from core.errors import PlanError
+from core.net import cache_key_for
 from core.risk import assess_risk
 from core.weather import coord_key, fetch_forecasts
 
@@ -114,7 +115,9 @@ def build_heatmap(bbox, load_lb):
     # Round bbox + load into the key so trivially jittered requests share
     # one cache entry instead of stampeding the forecast API.
     key_bbox = ",".join(f"{v:.4f}" for v in bbox)
-    cache_key = f"heatmap:{key_bbox}:{load_lb:.2f}:{hour_key}"
+    cache_key = cache_key_for(
+        f"heatmap:{key_bbox}:{load_lb:.2f}:{hour_key}"
+    )
     cached = cache.get(cache_key)
     if cached is not None:
         return cached

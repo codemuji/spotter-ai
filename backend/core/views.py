@@ -2,6 +2,7 @@
 
 import logging
 
+from django.http import JsonResponse
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
@@ -14,6 +15,10 @@ from core.planner import (
 )
 
 logger = logging.getLogger(__name__)
+
+
+def health(request):
+    return JsonResponse({"status": "ok"})
 
 
 class PlanView(APIView):

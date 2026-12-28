@@ -4,6 +4,7 @@ External providers are called at most ~1 req/sec per host (courtesy
 limit) and responses are cached so repeated plan requests stay cheap.
 """
 
+import hashlib
 import threading
 import time
 from urllib.parse import urlsplit
@@ -18,9 +19,15 @@ _lock = threading.Lock()
 _last_call = {}
 
 
+def cache_key_for(raw_key):
+    """Stable, memcached-safe cache key (hex only — no spaces or ':')."""
+    return hashlib.sha256(raw_key.encode()).hexdigest()
+
+
 def get_json(url, params=None, headers=None, cache_key=None, cache_ttl=None):
     """GET url, return parsed JSON. Raises requests.HTTPError on failure."""
     if cache_key:
+        cache_key = cache_key_for(cache_key)
         cached = cache.get(cache_key)
         if cached is not None:
             return cached
