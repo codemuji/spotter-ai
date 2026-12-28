@@ -10,8 +10,8 @@ function defaultDeparture() {
 }
 
 export default function PlanForm({ loading, onSubmit }) {
-  const [origin, setOrigin] = useState('')
-  const [destination, setDestination] = useState('')
+  const [origin, setOrigin] = useState('Chicago, IL')
+  const [destination, setDestination] = useState('Denver, CO')
   const [departure, setDeparture] = useState(defaultDeparture)
   const [loadLb, setLoadLb] = useState('40000')
   const [spacing, setSpacing] = useState(25)

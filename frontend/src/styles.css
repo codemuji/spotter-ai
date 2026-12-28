@@ -452,7 +452,16 @@ input[type='datetime-local'] {
     display: block;
   }
   .heatmap-bar {
-    bottom: 8px;
-    max-width: calc(100% - 16px);
+    top: 8px;
+    bottom: auto;
+    left: 8px;
+    right: 8px;
+    transform: none;
+    min-width: 0;
+    z-index: 500;
+  }
+  .heatmap-bar .hm-controls {
+    flex-wrap: wrap;
+    row-gap: 6px;
   }
 }
