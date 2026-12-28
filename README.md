@@ -121,6 +121,12 @@ Covers every risk boundary in `03-RISK-RULES.md` plus checkpoint
 interpolation, ETA math, segment-mile summaries, and recommendation
 ordering.
 
+## Live deployment
+
+- **App:** https://spotter-ai-nine-beryl.vercel.app
+- **API:** https://spotter-api-s3jc.onrender.com (`GET /api/health` → `{"status":"ok"}`)
+- **Repo:** https://github.com/codemuji/spotter-ai
+
 ## Deployment
 
 - **Backend → Render** (free): `render.yaml` blueprint at repo root —
