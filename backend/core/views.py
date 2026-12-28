@@ -7,7 +7,11 @@ from rest_framework.views import APIView
 
 from core.errors import PlanError
 from core.heatmap import build_heatmap, parse_bbox
-from core.planner import plan_trip, validate_request
+from core.planner import (
+    parse_load_lb,
+    plan_trip,
+    validate_request,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -40,18 +44,9 @@ class HeatmapView(APIView):
     def get(self, request):
         try:
             bbox = parse_bbox(request.query_params.get("bbox"))
-            try:
-                load_lb = float(
-                    request.query_params.get("load_lb", 0)
-                )
-            except (TypeError, ValueError):
-                raise PlanError(
-                    "validation", "load_lb must be a number", status=400
-                )
-            if load_lb < 0:
-                raise PlanError(
-                    "validation", "load_lb must be >= 0", status=400
-                )
+            load_lb = parse_load_lb(
+                request.query_params.get("load_lb", 0)
+            )
             result = build_heatmap(bbox, load_lb)
         except PlanError as exc:
             return Response({"error": exc.message}, status=exc.status)

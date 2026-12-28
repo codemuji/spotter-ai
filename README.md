@@ -16,15 +16,15 @@ cd backend
 python -m venv .venv && .venv/Scripts/activate   # Windows
 pip install -r requirements.txt
 python manage.py migrate
-python manage.py runserver
+DEBUG=True python manage.py runserver   # DEBUG defaults to False
 ```
 
-Environment variables (all optional, dev defaults shown):
+Environment variables:
 
 | Var | Default | Notes |
 |---|---|---|
-| `SECRET_KEY` | ephemeral random (DEBUG only) | **required when `DEBUG=False` — fails fast without it** |
-| `DEBUG` | `True` | set `False` in production |
+| `SECRET_KEY` | ephemeral random (DEBUG/test only) | **required when `DEBUG=False` — startup fails fast without it** |
+| `DEBUG` | `False` | set `DEBUG=True` for local development |
 | `ALLOWED_HOSTS` | `localhost,127.0.0.1` | comma-separated |
 
 ## Layout

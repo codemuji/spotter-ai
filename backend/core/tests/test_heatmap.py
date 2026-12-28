@@ -49,6 +49,19 @@ class TestGridPoints(unittest.TestCase):
         with self.assertRaises(PlanError):
             grid_points((-100.0, 41.0, -99.0, 40.0))
 
+    def test_extreme_aspects_stay_capped_and_nonempty(self):
+        # Very wide bbox: aspect huge -> previously cols > cap -> rows 0.
+        for bbox in (
+            (-180.0, 0.0, 180.0, 1.0),
+            (-180.0, 0.0, 180.0, 0.001),
+            (-180.0, -89.0, 180.0, 89.0),
+            (0.0, -89.0, 0.001, 89.0),
+        ):
+            with self.subTest(bbox=bbox):
+                pts = grid_points(bbox)
+                self.assertGreater(len(pts), 0)
+                self.assertLessEqual(len(pts), 120)
+
 
 class TestParseBBox(unittest.TestCase):
     def test_valid(self):

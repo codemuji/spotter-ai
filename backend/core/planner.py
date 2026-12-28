@@ -1,5 +1,6 @@
 """Orchestration for POST /api/plan."""
 
+import math
 from datetime import datetime, timezone
 
 from core.checkpoints import (
@@ -12,6 +13,31 @@ from core.recommend import rank_routes, summarize_checkpoints
 from core.risk import assess_risk
 from core.routing import geocode, get_routes
 from core.weather import coord_key, fetch_forecasts, weather_at
+
+
+MAX_LOAD_LB = 1_000_000
+
+
+def parse_load_lb(value):
+    """Strict load parser: finite number, 0 <= load <= MAX_LOAD_LB."""
+    try:
+        load = float(value)
+    except (TypeError, ValueError):
+        raise PlanError(
+            "validation", "load_lb must be a number", status=400
+        )
+    if (
+        not math.isfinite(load)
+        or load < 0
+        or load > MAX_LOAD_LB
+    ):
+        raise PlanError(
+            "validation",
+            f"load_lb must be a finite number between 0 and "
+            f"{MAX_LOAD_LB}",
+            status=400,
+        )
+    return load
 
 
 def parse_departure(value):
@@ -42,23 +68,14 @@ def validate_request(data):
             "validation", "origin and destination are required", status=400
         )
     departure = parse_departure(data.get("departure_iso"))
-    try:
-        load_lb = float(data.get("load_lb"))
-    except (TypeError, ValueError):
-        raise PlanError(
-            "validation", "load_lb must be a number", status=400
-        )
-    if load_lb < 0:
-        raise PlanError(
-            "validation", "load_lb must be >= 0", status=400
-        )
+    load_lb = parse_load_lb(data.get("load_lb"))
     try:
         spacing = float(data.get("spacing_miles"))
     except (TypeError, ValueError):
         raise PlanError(
             "validation", "spacing_miles must be a number", status=400
         )
-    if spacing <= 0:
+    if not math.isfinite(spacing) or spacing <= 0:
         raise PlanError(
             "validation", "spacing_miles must be > 0", status=400
         )

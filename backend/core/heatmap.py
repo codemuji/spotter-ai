@@ -33,11 +33,11 @@ def grid_points(bbox, cap=GRID_CAP):
         )
 
     aspect = lon_span / lat_span
-    cols = max(1, math.ceil(math.sqrt(cap * aspect)))
+    # Cap columns BEFORE allocating so extreme aspects can never produce
+    # an empty or oversized grid: cols <= cap guarantees rows >= 1 and
+    # rows * cols <= cap.
+    cols = min(cap, max(1, math.ceil(math.sqrt(cap * aspect))))
     rows = max(1, cap // cols)
-    # Guarantee the cap even for extreme aspects.
-    while rows * cols > cap:
-        rows -= 1
 
     lons = [
         min_lon + lon_span * i / (cols - 1) if cols > 1 else (min_lon + max_lon) / 2
@@ -111,10 +111,10 @@ def build_heatmap(bbox, load_lb):
     """Return {points: [{lat, lon, hourly_risk: [49 levels]}]}."""
     now = datetime.now(timezone.utc)
     hour_key = now.strftime("%Y%m%d%H")
-    cache_key = (
-        f"heatmap:{bbox[0]},{bbox[1]},{bbox[2]},{bbox[3]}"
-        f":{load_lb}:{hour_key}"
-    )
+    # Round bbox + load into the key so trivially jittered requests share
+    # one cache entry instead of stampeding the forecast API.
+    key_bbox = ",".join(f"{v:.4f}" for v in bbox)
+    cache_key = f"heatmap:{key_bbox}:{load_lb:.2f}:{hour_key}"
     cached = cache.get(cache_key)
     if cached is not None:
         return cached

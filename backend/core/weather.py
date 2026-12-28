@@ -56,7 +56,13 @@ def fetch_forecasts(points, earliest, latest):
         chunk = unique[start : start + CHUNK_SIZE]
         lats = ",".join(f"{lat:.6f}" for lat, _ in chunk)
         lons = ",".join(f"{lon:.6f}" for _, lon in chunk)
-        cache_key = f"wx:{lats}|{lons}|{forecast_days}"
+        # Cache key uses rounded coords so jittered duplicates share one
+        # forecast entry (and one throttled upstream call).
+        key_parts = ";".join(
+            f"{coord_key(lat, lon)[0]},{coord_key(lat, lon)[1]}"
+            for lat, lon in chunk
+        )
+        cache_key = f"wx:{key_parts}|{forecast_days}"
         try:
             data = get_json(
                 OPEN_METEO,

@@ -8,7 +8,12 @@ from core.checkpoints import (
     eta_for_checkpoint,
     haversine_miles,
 )
-from core.planner import parse_departure, validate_request
+from core.planner import (
+    MAX_LOAD_LB,
+    parse_departure,
+    parse_load_lb,
+    validate_request,
+)
 from core.recommend import rank_routes, summarize_checkpoints
 
 
@@ -208,6 +213,52 @@ class TestValidation(unittest.TestCase):
     def test_parse_departure_z(self):
         dt = parse_departure("2026-12-29T08:00:00Z")
         self.assertEqual(dt.tzinfo, timezone.utc)
+
+
+class TestLoadValidation(unittest.TestCase):
+    def test_valid_loads(self):
+        for value in (0, 10000, 40000, MAX_LOAD_LB, "30000.5"):
+            with self.subTest(load_lb=value):
+                self.assertEqual(parse_load_lb(value), float(value))
+
+    def test_rejects_bad_loads(self):
+        for value in (
+            None,
+            "abc",
+            -1,
+            float("nan"),
+            float("inf"),
+            float("-inf"),
+            MAX_LOAD_LB + 1,
+            10**12,
+        ):
+            with self.subTest(load_lb=value):
+                with self.assertRaises(Exception):
+                    parse_load_lb(value)
+
+    def test_validate_request_rejects_nan_load(self):
+        with self.assertRaises(Exception):
+            validate_request(
+                {
+                    "origin": "a",
+                    "destination": "b",
+                    "departure_iso": "2026-12-29T08:00:00",
+                    "load_lb": float("nan"),
+                    "spacing_miles": 25,
+                }
+            )
+
+    def test_validate_request_rejects_nan_spacing(self):
+        with self.assertRaises(Exception):
+            validate_request(
+                {
+                    "origin": "a",
+                    "destination": "b",
+                    "departure_iso": "2026-12-29T08:00:00",
+                    "load_lb": 1000,
+                    "spacing_miles": float("nan"),
+                }
+            )
 
 
 if __name__ == "__main__":
