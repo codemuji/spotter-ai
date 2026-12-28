@@ -13,7 +13,10 @@ import requests
 from django.core.cache import cache
 
 MIN_INTERVAL_SECONDS = 1.1
-TIMEOUT_SECONDS = 30
+# Short per-attempt timeout: upstreams that tarpit rate-limited clients
+# must fail fast so retries + the stale fallback can engage inside the
+# gunicorn worker timeout.
+TIMEOUT_SECONDS = 15
 MAX_ATTEMPTS = 3
 RETRY_BACKOFF_SECONDS = (2.0, 5.0)
 RETRY_STATUSES = {429, 502, 503, 504}
