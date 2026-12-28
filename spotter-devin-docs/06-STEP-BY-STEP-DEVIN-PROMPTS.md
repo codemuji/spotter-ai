@@ -1,8 +1,8 @@
 # 06 Step-by-step Devin prompts - paste ONE at a time, report, wait
 
-Step 1 backend+risk: Read docs 01-04 in this folder. Build Django backend skeleton and pure risk.py exactly per 03-RISK-RULES.md, unit tests every boundary/load. No frontend. Show test output, stop.
+Step 1 backend+risk [DONE 2026-12-28]: Read docs 01-04 in this folder. Build Django backend skeleton and pure risk.py exactly per 03-RISK-RULES.md, unit tests every boundary/load. No frontend. Show test output, stop.
 
-Step 2 plan API: Implement POST /api/plan per 02+04: Nominatim, OSRM alternatives=3 geojson full, haversine checkpoints interpolated, proportional ETA, Open-Meteo mph/inch nearest ETA hour cached, summaries segment-halfway, recommendation sort severe,high,avg,duration + reason, fewer-than-3 warning, clear errors. Test Chicago to Denver, show response summary, stop.
+Step 2 plan API [DONE 2026-12-28]: Implement POST /api/plan per 02+04: Nominatim, OSRM alternatives=3 geojson full, haversine checkpoints interpolated, proportional ETA, Open-Meteo mph/inch nearest ETA hour cached, summaries segment-halfway, recommendation sort severe,high,avg,duration + reason, fewer-than-3 warning, clear errors. Test Chicago to Denver, show response summary, stop.
 
 Step 3 heatmap API: GET /api/heatmap per 04, cap 120 grid, 49 hourly risks same risk.py load applied, cache. Show payload size/example, stop.
 

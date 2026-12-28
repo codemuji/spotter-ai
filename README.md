@@ -1,0 +1,102 @@
+# Spotter AI
+
+Weather-aware truck routing: enter origin, destination, departure time,
+load weight, and checkpoint spacing — get up to 3 route options with
+per-checkpoint weather (wind mph, rain in/hr, snow in/hr) and risk
+ratings, plus a recommended route with a plain-English reason.
+
+- Spec docs: `spotter-devin-docs/` (read `README-START-HERE.md` first)
+- Backend: Django + Django REST Framework in `backend/`
+- Frontend: React + Leaflet (not built yet — Step 4)
+
+## Setup
+
+```bash
+cd backend
+python -m venv .venv && .venv/Scripts/activate   # Windows
+pip install -r requirements.txt
+python manage.py migrate
+python manage.py runserver
+```
+
+Environment variables (all optional, dev defaults shown):
+
+| Var | Default | Notes |
+|---|---|---|
+| `SECRET_KEY` | insecure dev key | **required in production** |
+| `DEBUG` | `True` | set `False` in production |
+| `ALLOWED_HOSTS` | `localhost,127.0.0.1` | comma-separated |
+
+## Layout
+
+```
+backend/
+  spotter/        Django project (settings, urls)
+  core/
+    risk.py       PURE risk rules — no Django imports, fully unit tested
+    routing.py    Nominatim geocode + OSRM route alternatives
+    checkpoints.py haversine checkpoint interpolation + proportional ETA
+    weather.py    Open-Meteo hourly forecast, nearest-hour lookup
+    recommend.py  segment-mile summaries + route recommendation
+    net.py        throttled HTTP helper (1 req/sec courtesy, Django cache)
+    views.py      POST /api/plan
+    tests/        unit tests (risk boundaries, planning math)
+```
+
+## API
+
+`POST /api/plan`
+
+```json
+{
+  "origin": "Chicago, IL",
+  "destination": "Denver, CO",
+  "departure_iso": "2026-12-29T08:00:00",
+  "load_lb": 40000,
+  "spacing_miles": 25
+}
+```
+
+Returns `{routes: [{id, distance_miles, duration_minutes, geometry,
+checkpoints: [{lat, lon, miles_from_start, eta_iso, wind_mph,
+rain_in_hr, snow_in_hr, risk}], summary: {severe_miles, high_miles,
+no_travel_miles, average_risk}}], recommended_route_id,
+recommendation_reason, routes_returned, warning_if_fewer_than_3}`.
+Failures return a clear JSON `{"error": "..."}` — never a crash, never
+fabricated data.
+
+## Assumptions (per spec)
+
+- ETA per checkpoint is proportional: `departure + (checkpoint miles /
+  route miles) × duration` — constant speed, no traffic.
+- Route miles are scaled so haversine distance along the geometry equals
+  OSRM `distance_miles`; segment ownership splits at midpoints between
+  neighbouring checkpoints, so summary miles sum exactly to route miles.
+- Weather uses the nearest Open-Meteo forecast hour to each checkpoint
+  ETA, in native mph/inch units (no conversion).
+- OSRM `alternatives=3` may return fewer than 3 routes; the response
+  discloses the real count and never fakes a third route.
+- Risk rule boundaries: each band's lower bound is inclusive; rain
+  `>1.00` and snow `>3.0` in/hr are no-travel (1.00 / 3.0 stay severe).
+  Load rules only escalate, never downgrade worse weather.
+- External calls are throttled to ~1 req/sec per host and cached
+  (geocode 7d, routes 24h, weather forecasts 30min).
+
+## Tests
+
+```bash
+cd backend
+python -m pytest core/tests -v      # or: python manage.py test
+```
+
+Covers every risk boundary in `03-RISK-RULES.md` plus checkpoint
+interpolation, ETA math, segment-mile summaries, and recommendation
+ordering.
+
+## Status
+
+- [x] Step 1 — Django skeleton + pure `risk.py` + boundary tests
+- [x] Step 2 — `POST /api/plan` (routing, checkpoints, weather, recommend)
+- [ ] Step 3 — `GET /api/heatmap`
+- [ ] Step 4 — UI design + React frontend
+- [ ] Step 5 — deploy + README verification
