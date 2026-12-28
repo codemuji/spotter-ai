@@ -10,4 +10,4 @@ Step 4a UI design only: Read 05, use frontend-design skill, design screen layout
 
 Step 4b frontend: Code approved design React+Leaflet per 05, render API only, heatmap slider recolours prefetched data zero network, loading/empty/error. Show screenshots/local run, stop.
 
-Step 5 ship: Deploy Vercel+Render/Railway, README architecture/assumptions/APIs/tests, verify hosted Chicago-Denver two loads recommendation reason. Give live URL+repo, stop.
+Step 5 ship [DONE 2026-12-28]: Deploy Vercel+Render/Railway, README architecture/assumptions/APIs/tests, verify hosted Chicago-Denver two loads recommendation reason. Give live URL+repo, stop.

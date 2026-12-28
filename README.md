@@ -138,4 +138,4 @@ ordering.
 - [x] Step 2 — `POST /api/plan` (routing, checkpoints, weather, recommend)
 - [x] Step 3 — `GET /api/heatmap`
 - [x] Step 4 — UI design + React frontend
-- [ ] Step 5 — deploy + README verification
+- [x] Step 5 — deploy + README verification
