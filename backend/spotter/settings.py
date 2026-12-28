@@ -116,6 +116,16 @@ DATABASES = {
 }
 
 
+# Per-coordinate forecast entries + route/plan payloads exceed the
+# default 300-entry locmem cap during a demo.
+CACHES = {
+    'default': {
+        'BACKEND': 'django.core.cache.backends.locmem.LocMemCache',
+        'OPTIONS': {'MAX_ENTRIES': 4096},
+    }
+}
+
+
 # Password validation
 # https://docs.djangoproject.com/en/6.1/ref/settings/#auth-password-validators
 

@@ -19,6 +19,9 @@ from core.weather import coord_key, fetch_forecasts
 GRID_CAP = 120
 HOURS = 49
 HEATMAP_TTL = 3600
+# Last-good payload per corridor survives upstream outages so the demo
+# keeps working (flagged stale) instead of erroring.
+HEATMAP_STALE_TTL = 6 * 3600
 
 
 def grid_points(bbox, cap=GRID_CAP):
@@ -122,21 +125,40 @@ def build_heatmap(bbox, load_lb):
     if cached is not None:
         return cached
 
-    points = grid_points(bbox)
-    forecasts = fetch_forecasts(
-        points, now, now + timedelta(hours=HOURS)
-    )
-    payload = {
-        "points": [
-            {
-                "lat": round(lat, 5),
-                "lon": round(lon, 5),
-                "hourly_risk": hourly_risks(
-                    forecasts[coord_key(lat, lon)], now, load_lb=load_lb
+    last_key = cache_key_for(f"heatmap:last:{key_bbox}:{load_lb:.2f}")
+    try:
+        points = grid_points(bbox)
+        forecasts = fetch_forecasts(
+            points, now, now + timedelta(hours=HOURS)
+        )
+        payload = {
+            "generated_at": now.isoformat(),
+            "points": [
+                {
+                    "lat": round(lat, 5),
+                    "lon": round(lon, 5),
+                    "hourly_risk": hourly_risks(
+                        forecasts[coord_key(lat, lon)],
+                        now,
+                        load_lb=load_lb,
+                    ),
+                }
+                for lat, lon in points
+            ],
+        }
+    except PlanError:
+        stale = cache.get(last_key)
+        if stale is not None:
+            return {
+                **stale,
+                "stale": True,
+                "stale_note": (
+                    "live weather unavailable — showing the last "
+                    "cached forecast for this corridor"
                 ),
             }
-            for lat, lon in points
-        ]
-    }
+        raise
+
     cache.set(cache_key, payload, HEATMAP_TTL)
+    cache.set(last_key, payload, HEATMAP_STALE_TTL)
     return payload

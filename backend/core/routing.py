@@ -4,8 +4,12 @@ Both providers are free/no-key. Responses are cached; calls are
 throttled to ~1 req/sec per host by core.net.
 """
 
+import logging
+
 from core.errors import PlanError
 from core.net import get_json
+
+logger = logging.getLogger(__name__)
 
 NOMINATIM_SEARCH = "https://nominatim.openstreetmap.org/search"
 OSRM_ROUTE = (
@@ -33,7 +37,11 @@ def geocode(query):
             cache_ttl=GEOCODE_TTL,
         )
     except Exception as exc:
-        raise PlanError("geocode", f"geocoding service unavailable: {exc}")
+        # Never leak upstream URLs/params into the client response.
+        logger.warning("geocode failed for %r: %r", query, exc)
+        raise PlanError(
+            "geocode", "geocoding service unavailable — please try again"
+        )
 
     if not results:
         raise PlanError(
@@ -59,7 +67,10 @@ def get_routes(origin_ll, dest_ll):
             cache_ttl=ROUTE_TTL,
         )
     except Exception as exc:
-        raise PlanError("routing", f"routing service unavailable: {exc}")
+        logger.warning("osrm route request failed: %r", exc)
+        raise PlanError(
+            "routing", "routing service unavailable — please try again"
+        )
 
     if data.get("code") != "Ok" or not data.get("routes"):
         raise PlanError(

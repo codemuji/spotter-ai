@@ -71,7 +71,7 @@ export default function App() {
           payload.load_lb
         )
         if (reqIdRef.current !== reqId) return
-        setHeatmap({ points: data.points, bounds })
+        setHeatmap({ points: data.points, bounds, stale: !!data.stale })
         setHmHour(0)
         setHmVisible(false)
       } catch (e) {
@@ -130,6 +130,11 @@ export default function App() {
             </div>
           )}
           {hmError && <div className="notice warning">{hmError}</div>}
+          {plan?.stale && (
+            <div className="notice warning">
+              {plan.stale_note || 'Showing cached data — live service unavailable.'}
+            </div>
+          )}
           {plan && (
             <RouteList
               routes={plan.routes}
@@ -157,6 +162,7 @@ export default function App() {
             onHourChange={setHmHour}
             playing={hmPlaying}
             onTogglePlay={() => setHmPlaying((p) => !p)}
+            stale={!!heatmap?.stale}
           />
         )}
       </main>

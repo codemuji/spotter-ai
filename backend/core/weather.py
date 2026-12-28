@@ -4,15 +4,22 @@ Units are requested natively (mph / inch) — no conversion. Forecasts are
 fetched for batches of coordinates and cached per rounded lat/lon.
 """
 
+import logging
 from datetime import datetime, timedelta, timezone
 
+from django.core.cache import cache
+
 from core.errors import PlanError
-from core.net import get_json
+from core.net import cache_key_for, get_json
+
+logger = logging.getLogger(__name__)
 
 OPEN_METEO = "https://api.open-meteo.com/v1/forecast"
-FORECAST_TTL = 30 * 60
+FORECAST_TTL = 60 * 60
 MAX_FORECAST_DAYS = 16
-CHUNK_SIZE = 50
+# One request covers a full heatmap grid — minimizes calls against the
+# free-tier rate limit.
+CHUNK_SIZE = 120
 _COORD_DECIMALS = 3
 
 
@@ -20,8 +27,27 @@ def coord_key(lat, lon):
     return (round(lat, _COORD_DECIMALS), round(lon, _COORD_DECIMALS))
 
 
+def _coord_store_key(lat, lon, forecast_days):
+    """Per-coordinate cache key on rounded coords (jitter-proof)."""
+    return f"wx1:{lat:.3f},{lon:.3f}:{forecast_days}"
+
+
 def _parse_iso(value):
     return datetime.fromisoformat(value).replace(tzinfo=timezone.utc)
+
+
+def _hourly_to_forecast(hourly):
+    times = hourly.get("time") or []
+    wind = hourly.get("wind_speed_10m") or []
+    rain = hourly.get("rain") or []
+    snow = hourly.get("snowfall") or []
+    n = min(len(times), len(wind), len(rain), len(snow))
+    return {
+        "times": [_parse_iso(t) for t in times[:n]],
+        "wind": [v if v is not None else 0.0 for v in wind[:n]],
+        "rain": [v if v is not None else 0.0 for v in rain[:n]],
+        "snow": [v if v is not None else 0.0 for v in snow[:n]],
+    }
 
 
 def fetch_forecasts(points, earliest, latest):
@@ -30,6 +56,10 @@ def fetch_forecasts(points, earliest, latest):
     `points`: iterable of (lat, lon). Returns {(lat, lon): forecast} where
     forecast = {"times": [datetime], "wind": [...], "rain": [...],
     "snow": [...]} with None values coerced to 0.0.
+
+    Each coordinate is cached individually (rounded to ~110 m) so repeat
+    or overlapping requests reuse forecasts instead of re-calling
+    Open-Meteo — the main defence against its rate limit.
     """
     unique = []
     seen = set()
@@ -52,17 +82,21 @@ def fetch_forecasts(points, earliest, latest):
     forecast_days = min(days_needed, MAX_FORECAST_DAYS)
 
     forecasts = {}
-    for start in range(0, len(unique), CHUNK_SIZE):
-        chunk = unique[start : start + CHUNK_SIZE]
+    missing = []
+    for lat, lon in unique:
+        ck = coord_key(lat, lon)
+        raw = cache.get(
+            cache_key_for(_coord_store_key(lat, lon, forecast_days))
+        )
+        if raw is not None:
+            forecasts[ck] = _hourly_to_forecast(raw)
+        else:
+            missing.append((lat, lon))
+
+    for start in range(0, len(missing), CHUNK_SIZE):
+        chunk = missing[start : start + CHUNK_SIZE]
         lats = ",".join(f"{lat:.6f}" for lat, _ in chunk)
         lons = ",".join(f"{lon:.6f}" for _, lon in chunk)
-        # Cache key uses rounded coords so jittered duplicates share one
-        # forecast entry (and one throttled upstream call).
-        key_parts = ";".join(
-            f"{coord_key(lat, lon)[0]},{coord_key(lat, lon)[1]}"
-            for lat, lon in chunk
-        )
-        cache_key = f"wx:{key_parts}|{forecast_days}"
         try:
             data = get_json(
                 OPEN_METEO,
@@ -76,12 +110,15 @@ def fetch_forecasts(points, earliest, latest):
                     "timezone": "GMT",
                     "forecast_days": forecast_days,
                 },
-                cache_key=cache_key,
                 cache_ttl=FORECAST_TTL,
             )
         except Exception as exc:
+            # Never leak upstream URLs/params into the client response.
+            logger.warning("open-meteo fetch failed: %r", exc)
             raise PlanError(
-                "weather", f"weather service unavailable: {exc}"
+                "weather",
+                "weather service is busy or unavailable — "
+                "please try again in a moment",
             )
 
         # Multi-location requests return a list aligned with the input
@@ -93,17 +130,11 @@ def fetch_forecasts(points, earliest, latest):
             )
         for (lat, lon), item in zip(chunk, items):
             hourly = item.get("hourly") or {}
-            times = hourly.get("time") or []
-            wind = hourly.get("wind_speed_10m") or []
-            rain = hourly.get("rain") or []
-            snow = hourly.get("snowfall") or []
-            n = min(len(times), len(wind), len(rain), len(snow))
-            forecasts[coord_key(lat, lon)] = {
-                "times": [_parse_iso(t) for t in times[:n]],
-                "wind": [v if v is not None else 0.0 for v in wind[:n]],
-                "rain": [v if v is not None else 0.0 for v in rain[:n]],
-                "snow": [v if v is not None else 0.0 for v in snow[:n]],
-            }
+            store_key = cache_key_for(
+                _coord_store_key(lat, lon, forecast_days)
+            )
+            cache.set(store_key, hourly, FORECAST_TTL)
+            forecasts[coord_key(lat, lon)] = _hourly_to_forecast(hourly)
     return forecasts
 
 

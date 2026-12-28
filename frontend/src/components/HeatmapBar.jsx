@@ -17,6 +17,7 @@ export default function HeatmapBar({
   onHourChange,
   playing,
   onTogglePlay,
+  stale,
 }) {
   useEffect(() => {
     if (!playing) return
@@ -32,6 +33,7 @@ export default function HeatmapBar({
         onClick={onToggleVisible}
       >
         {visible ? 'Hide weather overlay' : 'Show weather overlay'}
+        {stale && <span className="hm-stale">cached</span>}
       </button>
       <div className="hm-controls">
         <span className="hm-hour">{hourLabel(hour)}</span>
