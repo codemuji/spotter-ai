@@ -12,8 +12,13 @@ staticfiles/
 media/
 
 # Env / secrets
-.env
+.env*
+!.env.example
 *.local
+
+# Node / frontend
+node_modules/
+dist/
 
 # OS / editor
 .DS_Store

@@ -63,8 +63,9 @@ def recommendation_reason(routes, recommended):
     """Plain-English reason for the recommended route."""
     s = recommended["summary"]
     n = len(routes)
+    label = recommended["id"].rsplit("-", 1)[-1]
     reason = (
-        f"Route {recommended['id']} is recommended: it has the lowest "
+        f"Route {label} is recommended: it has the lowest "
         f"severe-weather exposure of the {n} option(s) "
         f"({s['severe_miles']} mi severe, {s['high_miles']} mi high, "
         f"{s['no_travel_miles']} mi no-travel, avg risk {s['average_risk']})."
