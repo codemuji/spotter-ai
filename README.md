@@ -25,7 +25,8 @@ Environment variables:
 |---|---|---|
 | `SECRET_KEY` | ephemeral random (DEBUG/test only) | **required when `DEBUG=False` — startup fails fast without it** |
 | `DEBUG` | `False` | set `DEBUG=True` for local development |
-| `ALLOWED_HOSTS` | `localhost,127.0.0.1` | comma-separated |
+| `ALLOWED_HOSTS` | `localhost,127.0.0.1` | comma-separated; `RENDER_EXTERNAL_HOSTNAME` is added automatically on Render |
+| `CORS_ALLOWED_ORIGINS` | `http://localhost:5173` | comma-separated origins allowed to call the API (set to the Vercel URL in prod) |
 
 ## Layout
 
@@ -90,21 +91,51 @@ bbox/load/current-hour so slider scrubbing costs zero network.
 - External calls are throttled to ~1 req/sec per host and cached
   (geocode 7d, routes 24h, weather forecasts 30min).
 
-## Tests
+## Frontend
+
+```bash
+cd frontend
+npm ci
+npm run dev        # http://localhost:5173, proxies /api -> :8000
+npm run build      # production build -> dist/
+```
+
+`VITE_API_BASE` points the app at a deployed backend (empty = same
+origin / dev proxy). IBM Plex Sans/Mono via Google Fonts; Leaflet +
+CARTO Positron basemap; heatmap is a canvas overlay redrawn from the
+prefetched 49-hour payload — slider/play cost zero network.
+
+## Tests & CI
+
+GitHub Actions (`.github/workflows/tests.yml`) runs on every push/PR:
+backend `manage.py check` (dev + prod modes) + `pytest core/tests`,
+and a frontend `npm ci && npm run build` job.
 
 ```bash
 cd backend
 python -m pytest core/tests -v      # or: python manage.py test
+cd ../frontend && npm run build
 ```
 
 Covers every risk boundary in `03-RISK-RULES.md` plus checkpoint
 interpolation, ETA math, segment-mile summaries, and recommendation
 ordering.
 
+## Deployment
+
+- **Backend → Render** (free): `render.yaml` blueprint at repo root —
+  Python runtime, `rootDir: backend`, gunicorn, `pip install -r
+  requirements.txt`. Required env: `SECRET_KEY`,
+  `CORS_ALLOWED_ORIGINS=<vercel-url>` (`DEBUG` stays `False`).
+- **Frontend → Vercel**: project root `frontend/`, `vercel.json`
+  present. Set `VITE_API_BASE=https://<render-app>.onrender.com` in
+  Vercel env vars, then set the same origin in Render's
+  `CORS_ALLOWED_ORIGINS`.
+
 ## Status
 
 - [x] Step 1 — Django skeleton + pure `risk.py` + boundary tests
 - [x] Step 2 — `POST /api/plan` (routing, checkpoints, weather, recommend)
 - [x] Step 3 — `GET /api/heatmap`
-- [ ] Step 4 — UI design + React frontend
+- [x] Step 4 — UI design + React frontend
 - [ ] Step 5 — deploy + README verification

@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react'
+import { useCallback, useRef, useState } from 'react'
 import PlanForm from './components/PlanForm.jsx'
 import RouteList from './components/RouteList.jsx'
 import MapView from './components/MapView.jsx'
@@ -42,17 +42,26 @@ export default function App() {
   const [hmPlaying, setHmPlaying] = useState(false)
   const [hmError, setHmError] = useState('')
   const [lastPayload, setLastPayload] = useState(null)
+  const [sheetOpen, setSheetOpen] = useState(true)
+  // Monotonic request id: stale plan/heatmap responses are discarded.
+  const reqIdRef = useRef(0)
 
   const handlePlan = useCallback(async (payload) => {
+    const reqId = ++reqIdRef.current
     setStatus('loading')
     setError('')
     setHmError('')
     setLastPayload(payload)
+    // Prior plan + heatmap stay rendered while the new request runs.
     try {
       const result = await planTrip(payload)
+      if (reqIdRef.current !== reqId) return
       setPlan(result)
       setSelectedId(result.recommended_route_id)
       setStatus('done')
+      // Old corridor's overlay doesn't apply to the new routes.
+      setHeatmap(null)
+      setHmPlaying(false)
 
       // Prefetch the 49-hour heatmap once; slider scrubs from memory.
       try {
@@ -61,16 +70,17 @@ export default function App() {
           bbox.map((v) => v.toFixed(4)).join(','),
           payload.load_lb
         )
+        if (reqIdRef.current !== reqId) return
         setHeatmap({ points: data.points, bounds })
         setHmHour(0)
         setHmVisible(false)
       } catch (e) {
-        setHeatmap(null)
+        if (reqIdRef.current !== reqId) return
         setHmError(`Weather overlay unavailable: ${e.message}`)
       }
     } catch (e) {
-      setPlan(null)
-      setHeatmap(null)
+      if (reqIdRef.current !== reqId) return
+      // Keep the previous plan on screen; surface the error alongside.
       setError(e.message)
       setStatus('error')
     }
@@ -82,9 +92,19 @@ export default function App() {
 
   return (
     <div className="app">
-      <aside className="panel">
-        <div className="brand">
-          SPOTTER<span>AI</span>
+      <aside className={`panel${sheetOpen ? '' : ' collapsed'}`}>
+        <div className="panel-head">
+          <div className="brand">
+            SPOTTER<span>AI</span>
+          </div>
+          <button
+            type="button"
+            className="sheet-toggle"
+            onClick={() => setSheetOpen((v) => !v)}
+            aria-label={sheetOpen ? 'Collapse panel' : 'Expand panel'}
+          >
+            {sheetOpen ? '▾' : '▴'}
+          </button>
         </div>
         <PlanForm loading={status === 'loading'} onSubmit={handlePlan} />
         <div className="routes-section">
@@ -92,7 +112,7 @@ export default function App() {
           {status === 'idle' && (
             <p className="hint">Plan a route to see weather-aware options.</p>
           )}
-          {status === 'loading' && (
+          {status === 'loading' && !plan && (
             <div className="skeletons">
               {[0, 1, 2].map((i) => (
                 <div key={i} className="skeleton" />
@@ -110,7 +130,7 @@ export default function App() {
             </div>
           )}
           {hmError && <div className="notice warning">{hmError}</div>}
-          {status === 'done' && plan && (
+          {plan && (
             <RouteList
               routes={plan.routes}
               recommendedId={plan.recommended_route_id}
@@ -124,12 +144,12 @@ export default function App() {
       </aside>
       <main className="map-wrap">
         <MapView
-          plan={status === 'done' ? plan : null}
+          plan={plan}
           selectedId={selectedId}
           onSelectRoute={setSelectedId}
           heatmap={heatmapView}
         />
-        {status === 'done' && heatmap && (
+        {plan && heatmap && (
           <HeatmapBar
             visible={hmVisible}
             onToggleVisible={() => setHmVisible((v) => !v)}

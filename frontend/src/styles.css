@@ -57,6 +57,23 @@ body {
   font-weight: 500;
 }
 
+.panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.sheet-toggle {
+  display: none;
+  background: transparent;
+  border: 1px solid var(--edge);
+  color: var(--muted);
+  border-radius: 5px;
+  width: 26px;
+  height: 26px;
+  font-size: 12px;
+  cursor: pointer;
+}
+
 .plan-form {
   display: flex;
   flex-direction: column;
@@ -407,16 +424,35 @@ input[type='datetime-local'] {
 
 @media (max-width: 1024px) {
   .app {
-    flex-direction: column;
-  }
-  .panel {
-    width: 100%;
-    min-width: 0;
-    max-height: 55%;
-    border-right: none;
-    border-bottom: 1px solid var(--edge);
+    position: relative;
   }
   .map-wrap {
-    flex: 1;
+    position: absolute;
+    inset: 0;
+  }
+  .panel {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    width: 100%;
+    min-width: 0;
+    max-height: 55vh;
+    border-right: none;
+    border-top: 1px solid var(--edge);
+    border-radius: 14px 14px 0 0;
+    z-index: 1000;
+    box-shadow: 0 -10px 34px rgba(0, 0, 0, 0.45);
+    transition: transform 0.25s ease;
+  }
+  .panel.collapsed {
+    transform: translateY(calc(100% - 46px));
+  }
+  .sheet-toggle {
+    display: block;
+  }
+  .heatmap-bar {
+    bottom: 8px;
+    max-width: calc(100% - 16px);
   }
 }
