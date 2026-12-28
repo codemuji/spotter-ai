@@ -24,6 +24,7 @@ body {
   background: var(--bg);
   color: var(--ink);
   font-size: 13px;
+  overflow: hidden;
 }
 
 .app {
@@ -347,6 +348,7 @@ input[type='datetime-local'] {
   padding: 10px 14px;
   backdrop-filter: blur(4px);
   min-width: min(560px, calc(100% - 24px));
+  z-index: 1100;
 }
 
 .hm-toggle {
@@ -458,7 +460,6 @@ input[type='datetime-local'] {
     right: 8px;
     transform: none;
     min-width: 0;
-    z-index: 500;
   }
   .heatmap-bar .hm-controls {
     flex-wrap: wrap;
