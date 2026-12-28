@@ -454,7 +454,7 @@ input[type='datetime-local'] {
   .heatmap-bar {
     top: 8px;
     bottom: auto;
-    left: 8px;
+    left: 52px;
     right: 8px;
     transform: none;
     min-width: 0;
