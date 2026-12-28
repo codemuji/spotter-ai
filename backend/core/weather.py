@@ -16,7 +16,7 @@ CHUNK_SIZE = 50
 _COORD_DECIMALS = 3
 
 
-def _coord_key(lat, lon):
+def coord_key(lat, lon):
     return (round(lat, _COORD_DECIMALS), round(lon, _COORD_DECIMALS))
 
 
@@ -34,7 +34,7 @@ def fetch_forecasts(points, earliest, latest):
     unique = []
     seen = set()
     for lat, lon in points:
-        key = _coord_key(lat, lon)
+        key = coord_key(lat, lon)
         if key not in seen:
             seen.add(key)
             unique.append((lat, lon))
@@ -92,7 +92,7 @@ def fetch_forecasts(points, earliest, latest):
             rain = hourly.get("rain") or []
             snow = hourly.get("snowfall") or []
             n = min(len(times), len(wind), len(rain), len(snow))
-            forecasts[_coord_key(lat, lon)] = {
+            forecasts[coord_key(lat, lon)] = {
                 "times": [_parse_iso(t) for t in times[:n]],
                 "wind": [v if v is not None else 0.0 for v in wind[:n]],
                 "rain": [v if v is not None else 0.0 for v in rain[:n]],

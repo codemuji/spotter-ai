@@ -11,7 +11,7 @@ from core.errors import PlanError
 from core.recommend import rank_routes, summarize_checkpoints
 from core.risk import assess_risk
 from core.routing import geocode, get_routes
-from core.weather import fetch_forecasts, weather_at
+from core.weather import coord_key, fetch_forecasts, weather_at
 
 
 def parse_departure(value):
@@ -112,11 +112,9 @@ def plan_trip(origin, destination, departure, load_lb, spacing_miles):
     for skel in skeletons:
         checkpoints = []
         for cp in skel["checkpoints"]:
-            key = (
-                round(cp["lat"], 3),
-                round(cp["lon"], 3),
+            wind, rain, snow = weather_at(
+                forecasts[coord_key(cp["lat"], cp["lon"])], cp["eta"]
             )
-            wind, rain, snow = weather_at(forecasts[key], cp["eta"])
             risk = assess_risk(wind, rain, snow, load_lb)
             checkpoints.append(
                 {

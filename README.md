@@ -23,7 +23,7 @@ Environment variables (all optional, dev defaults shown):
 
 | Var | Default | Notes |
 |---|---|---|
-| `SECRET_KEY` | insecure dev key | **required in production** |
+| `SECRET_KEY` | ephemeral random (DEBUG only) | **required when `DEBUG=False` — fails fast without it** |
 | `DEBUG` | `True` | set `False` in production |
 | `ALLOWED_HOSTS` | `localhost,127.0.0.1` | comma-separated |
 
@@ -65,6 +65,14 @@ recommendation_reason, routes_returned, warning_if_fewer_than_3}`.
 Failures return a clear JSON `{"error": "..."}` — never a crash, never
 fabricated data.
 
+`GET /api/heatmap?bbox=minLon,minLat,maxLon,maxLat&load_lb=40000`
+
+Returns `{points: [{lat, lon, hourly_risk: [49 levels]}]}` — a grid of
+at most ~120 points covering the bbox, each with risk levels for hours
+0–48 (hour 0 = the hour containing "now"). Same `risk.py` rules and
+load adjustments as `/api/plan`; the whole payload is cached per
+bbox/load/current-hour so slider scrubbing costs zero network.
+
 ## Assumptions (per spec)
 
 - ETA per checkpoint is proportional: `departure + (checkpoint miles /
@@ -97,6 +105,6 @@ ordering.
 
 - [x] Step 1 — Django skeleton + pure `risk.py` + boundary tests
 - [x] Step 2 — `POST /api/plan` (routing, checkpoints, weather, recommend)
-- [ ] Step 3 — `GET /api/heatmap`
+- [x] Step 3 — `GET /api/heatmap`
 - [ ] Step 4 — UI design + React frontend
 - [ ] Step 5 — deploy + README verification
